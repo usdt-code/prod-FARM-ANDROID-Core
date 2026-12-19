@@ -25,3 +25,27 @@ Do not assume that 50 emulators fit on one EC2 instance. Capacity depends on ima
 ## Current migration boundary
 
 The repository has preliminary ADB discovery helpers and an existing UiAutomator2 install script. The production device registry, remote-control routing, registration wizard, video streaming, and TikTok plugin are still being adapted to Android. Passing CI does not mean the Android runtime is production-ready. Keep iOS behavior available until Android parity tests pass.
+
+## Registering a test emulator (manual bootstrap)
+
+Until the Android registration UI is implemented, an Android emulator can be added to the private, git-ignored `devices.json` registry after it is visible in `adb devices`:
+
+```json
+[
+  {
+    "platform": "android",
+    "name": "Android Emulator 01",
+    "udid": "emulator-5554",
+    "pluginData": {}
+  }
+]
+```
+
+Use the exact serial returned by ADB. Do not commit `devices.json`; it is runtime state and may contain sensitive device configuration. The Android remote-control adapter supports screenshots, touch/swipe, home, lock/wake key events, and basic lock-state detection. Its dashboard stream converts screenshots to JPEG frames. An ADB wake event is not a secure lock-screen bypass.
+
+## Remaining implementation work
+
+- The current registration wizard is still iOS/WDA-oriented; it does not yet create Android registrations through the dashboard.
+- The worker's generic device operations have an ADB path, but plugin subprocesses do not yet have a complete Android Appium session contract. UiAutomator2 installation alone does not port iOS-specific task code.
+- Existing TikTok task modules still depend on WDA/XCUITest and are not Android-compatible. This branch does not claim feature parity for those modules.
+- Add Appium session/capability tests and Android registration tests before treating this as production-ready.
