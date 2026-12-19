@@ -263,7 +263,8 @@ export class DeviceRegistrationService implements DeviceRegistrationManager {
     async run(id: string, action: RegistrationAction, options: { authorizeTeamRegistration?: boolean } = {}): Promise<RegistrationSnapshot> {
         const session = this.required(id);
         if (session.busy) throw new Error('A registration action is already running');
-        if (action === 'prepare' && this.activePreparation && this.activePreparation !== id) {
+        const isAndroid = session.device.platform === 'android' || session.device.udid.startsWith('emulator-');
+        if (action === 'prepare' && !isAndroid && this.activePreparation && this.activePreparation !== id) {
             throw new Error('Another device is currently being provisioned by Xcode');
         }
         if (action === 'finalize') {
@@ -275,17 +276,20 @@ export class DeviceRegistrationService implements DeviceRegistrationManager {
                 await this.persist(session);
             }
         }
-        if (action === 'prepare') this.activePreparation = id;
+        if (action === 'prepare' && !isAndroid) this.activePreparation = id;
         session.busy = true;
         void (async () => {
             try {
                 if (action === 'refresh') await this.refresh(session);
-                if (action === 'prepare') await this.prepare(session, Boolean(options.authorizeTeamRegistration));
+                if (action === 'prepare') {
+                    if (isAndroid) await this.verify(session);
+                    else await this.prepare(session, Boolean(options.authorizeTeamRegistration));
+                }
                 if (action === 'verify') await this.verify(session);
             } catch (error) {
                 this.log(session, error instanceof Error ? error.message : String(error));
             } finally {
-                if (action === 'prepare' && this.activePreparation === id) this.activePreparation = undefined;
+                if (action === 'prepare' && !isAndroid && this.activePreparation === id) this.activePreparation = undefined;
                 session.busy = false;
                 this.recalculate(session);
                 await this.persist(session).catch((error: unknown) => {
