@@ -13,6 +13,7 @@ import { loadRegisteredDevices, mutateRegisteredDevices, type RegisteredDevice }
 import { passcodeForDevice, setDevicePasscode } from './secrets.js';
 import { WdaRemoteControl } from './wda-remote.js';
 import { AndroidAdb } from './android/adb.js';
+import { AndroidRemoteControl } from './android/remote-control.js';
 import { createAndroidAppiumSession } from './android/appium.js';
 import { diagnoseWdaLaunchFailure } from './wda/diagnostics.js';
 import { isWdaConnectionLost, WDA_LOST_DURING_VERIFY } from './wda/connection-lost.js';
@@ -400,6 +401,37 @@ export class DeviceRegistrationService implements DeviceRegistrationManager {
     }
 
     private async verify(session: RegistrationSession): Promise<void> {
+        if (session.device.platform === 'android' || session.device.udid.startsWith('emulator-')) {
+            session.device.platform = 'android';
+            if (session.checks.connection.state !== 'passed') {
+                throw new Error('The Android emulator must be online in ADB before verification');
+            }
+            session.checks.appium = check('checking', 'Opening a UiAutomator2 session');
+            session.checks.video = check('checking', 'Checking Android screenshot stream');
+            session.checks.touch = check('checking', 'Checking Android screen geometry and control readiness');
+            let driver: Browser | undefined;
+            try {
+                driver = await createAndroidAppiumSession(session.device.udid);
+                const rect = await driver.getWindowRect();
+                if (!rect.width || !rect.height) throw new Error('UiAutomator2 returned invalid screen dimensions');
+                session.checks.appium = check('passed', 'UiAutomator2 session created successfully');
+                const adb = new AndroidAdb();
+                const screenshot = await adb.screenshot(session.device.udid);
+                if (!screenshot.length) throw new Error('ADB returned an empty screenshot');
+                session.checks.video = check('passed', 'ADB screenshot capture is working');
+                session.checks.touch = check('passed', `UiAutomator2 reports a ${rect.width} × ${rect.height} screen; no test tap was sent`);
+            } catch (error) {
+                const message = error instanceof Error ? error.message : String(error);
+                session.checks.appium = check('failed', message);
+                session.checks.video = check('blocked', 'Android screenshot verification did not complete');
+                session.checks.touch = check('blocked', 'Android control verification did not complete');
+            } finally {
+                if (driver) await driver.deleteSession().catch(() => undefined);
+            }
+            this.recalculate(session);
+            await this.persist(session);
+            return;
+        }
         await this.inspectWda(session);
         if (session.checks.wda.state !== 'passed') throw new Error('Prepare and start WDA before runtime verification');
         if (!session.coordinateProfile) throw new Error('Choose a coordinate profile that matches the device screen');
