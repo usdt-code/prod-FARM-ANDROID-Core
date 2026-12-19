@@ -14,6 +14,13 @@ const checks = document.querySelector('#registration-checks');
 const logs = document.querySelector('#registration-logs');
 const authorize = document.querySelector('#authorize-registration');
 const finalizeButton = document.querySelector('#action-finalize');
+const profileField = document.querySelector('#registration-profile-field');
+const accountsField = document.querySelector('#registration-accounts-field');
+const passcodeField = document.querySelector('#registration-passcode-field');
+const guidance = document.querySelector('#registration-guidance');
+const authorization = document.querySelector('#registration-authorization');
+const prepareButton = document.querySelector('#action-prepare');
+const verifyButton = document.querySelector('#action-verify');
 let currentId;
 let poll;
 async function request(url, options) {
@@ -45,7 +52,7 @@ async function candidates() {
             const heading = document.createElement('h3');
             heading.textContent = device.name;
             const meta = document.createElement('p');
-            meta.textContent = `iOS ${device.osVersion} · ${device.udid}`;
+            meta.textContent = `${device.platform === 'android' || device.udid.startsWith('emulator-') ? 'Android' : 'iOS'} ${device.osVersion} · ${device.udid}`;
             copy.append(heading, meta);
             const button = document.createElement('button');
             button.className = 'button primary';
@@ -72,7 +79,16 @@ async function create(udid) {
     poll = window.setInterval(() => void refreshSnapshot(), 2_000);
 }
 function render(snapshot) {
-    title.textContent = `${snapshot.name} · iOS ${snapshot.device.osVersion}`;
+    const isAndroid = snapshot.device.platform === 'android' || snapshot.device.udid.startsWith('emulator-');
+    title.textContent = `${snapshot.name} · ${isAndroid ? 'Android' : 'iOS'} ${snapshot.device.osVersion}`;
+    profileField.hidden = isAndroid;
+    profileInput.required = !isAndroid;
+    accountsField.hidden = isAndroid;
+    passcodeField.hidden = isAndroid;
+    guidance.hidden = isAndroid;
+    authorization.hidden = isAndroid;
+    prepareButton.textContent = isAndroid ? 'Verify Android and prepare' : 'Register and prepare WDA';
+    verifyButton.textContent = isAndroid ? 'Verify Appium and screenshot' : 'Verify Appium, video, touch, and accounts';
     busy.hidden = !snapshot.busy;
     if (document.activeElement !== nameInput)
         nameInput.value = snapshot.name;
@@ -88,7 +104,7 @@ function render(snapshot) {
     if (document.activeElement !== accountsInput)
         accountsInput.value = snapshot.tiktokAccounts.join(', ');
     passcodeInput.placeholder = snapshot.hasPasscode ? 'Passcode saved in this setup session' : 'Optional numeric passcode';
-    ports.textContent = `WDA ${snapshot.wdaLocalPort} · video ${snapshot.mjpegLocalPort}`;
+    ports.textContent = isAndroid ? 'Android: ADB + UiAutomator2' : `WDA ${snapshot.wdaLocalPort} · video ${snapshot.mjpegLocalPort}`;
     checks.replaceChildren(...Object.entries(snapshot.checks).map(([key, value]) => {
         const row = document.createElement('article');
         row.className = `registration-check ${value.state}`;
@@ -143,8 +159,8 @@ async function action(name) {
 }
 document.querySelector('#refresh-candidates').addEventListener('click', () => void candidates());
 document.querySelector('#action-refresh').addEventListener('click', () => void action('refresh'));
-document.querySelector('#action-prepare').addEventListener('click', () => {
-    if (!authorize.checked && !window.confirm('Continue without allowing automatic Apple Developer team device registration? Xcode may ask you to register it manually.'))
+prepareButton.addEventListener('click', () => {
+    if (!authorization.hidden && !authorize.checked && !window.confirm('Continue without allowing automatic Apple Developer team device registration? Xcode may ask you to register it manually.'))
         return;
     void action('prepare');
 });
@@ -169,8 +185,10 @@ form.addEventListener('submit', async (event) => {
     try {
         const snapshot = await request(`/api/device-registrations/${encodeURIComponent(currentId)}`, {
             method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
-                name: nameInput.value, coordinateProfile: profileInput.value,
-                tiktokAccounts: accountsInput.value.split(','), passcode: passcodeInput.value || undefined,
+                name: nameInput.value,
+                ...(profileField.hidden ? {} : { coordinateProfile: profileInput.value }),
+                ...(accountsField.hidden ? {} : { tiktokAccounts: accountsInput.value.split(',') }),
+                ...(passcodeField.hidden || !passcodeInput.value ? {} : { passcode: passcodeInput.value }),
             }),
         });
         passcodeInput.value = '';
