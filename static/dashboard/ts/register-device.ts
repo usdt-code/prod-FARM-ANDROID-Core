@@ -1,7 +1,7 @@
 export {};
 
 type CheckState = 'pending' | 'checking' | 'blocked' | 'passed' | 'failed';
-interface Device { name: string; osVersion: string; udid: string }
+interface Device { platform?: 'ios' | 'android'; name: string; osVersion: string; udid: string }
 interface RegistrationCheck { state: CheckState; message: string; updatedAt: string }
 interface Snapshot {
     id: string; device: Device & { productType?: string; modelName?: string }; name: string; coordinateProfile?: string;
@@ -27,6 +27,13 @@ const checks = document.querySelector<HTMLElement>('#registration-checks')!;
 const logs = document.querySelector<HTMLElement>('#registration-logs')!;
 const authorize = document.querySelector<HTMLInputElement>('#authorize-registration')!;
 const finalizeButton = document.querySelector<HTMLButtonElement>('#action-finalize')!;
+const profileField = document.querySelector<HTMLElement>('#registration-profile-field')!;
+const accountsField = document.querySelector<HTMLElement>('#registration-accounts-field')!;
+const passcodeField = document.querySelector<HTMLElement>('#registration-passcode-field')!;
+const guidance = document.querySelector<HTMLElement>('#registration-guidance')!;
+const authorization = document.querySelector<HTMLElement>('#registration-authorization')!;
+const prepareButton = document.querySelector<HTMLButtonElement>('#action-prepare')!;
+const verifyButton = document.querySelector<HTMLButtonElement>('#action-verify')!;
 let currentId: string | undefined;
 let poll: number | undefined;
 
@@ -56,7 +63,7 @@ async function candidates(): Promise<void> {
             const card = document.createElement('article'); card.className = 'candidate-card';
             const copy = document.createElement('div');
             const heading = document.createElement('h3'); heading.textContent = device.name;
-            const meta = document.createElement('p'); meta.textContent = `iOS ${device.osVersion} · ${device.udid}`;
+            const meta = document.createElement('p'); meta.textContent = `${device.platform === 'android' || device.udid.startsWith('emulator-') ? 'Android' : 'iOS'} ${device.osVersion} · ${device.udid}`;
             copy.append(heading, meta);
             const button = document.createElement('button'); button.className = 'button primary'; button.type = 'button'; button.textContent = 'Set up this device';
             button.addEventListener('click', () => void create(device.udid));
@@ -76,7 +83,16 @@ async function create(udid: string): Promise<void> {
 }
 
 function render(snapshot: Snapshot): void {
-    title.textContent = `${snapshot.name} · iOS ${snapshot.device.osVersion}`;
+    const isAndroid = snapshot.device.platform === 'android' || snapshot.device.udid.startsWith('emulator-');
+    title.textContent = `${snapshot.name} · ${isAndroid ? 'Android' : 'iOS'} ${snapshot.device.osVersion}`;
+    profileField.hidden = isAndroid;
+    profileInput.required = !isAndroid;
+    accountsField.hidden = isAndroid;
+    passcodeField.hidden = isAndroid;
+    guidance.hidden = isAndroid;
+    authorization.hidden = isAndroid;
+    prepareButton.textContent = isAndroid ? 'Verify Android and prepare' : 'Register and prepare WDA';
+    verifyButton.textContent = isAndroid ? 'Verify Appium and screenshot' : 'Verify Appium, video, touch, and accounts';
     busy.hidden = !snapshot.busy;
     if (document.activeElement !== nameInput) nameInput.value = snapshot.name;
     if (document.activeElement !== profileInput) {
@@ -90,7 +106,7 @@ function render(snapshot: Snapshot): void {
     }
     if (document.activeElement !== accountsInput) accountsInput.value = snapshot.tiktokAccounts.join(', ');
     passcodeInput.placeholder = snapshot.hasPasscode ? 'Passcode saved in this setup session' : 'Optional numeric passcode';
-    ports.textContent = `WDA ${snapshot.wdaLocalPort} · video ${snapshot.mjpegLocalPort}`;
+    ports.textContent = isAndroid ? 'Android: ADB + UiAutomator2' : `WDA ${snapshot.wdaLocalPort} · video ${snapshot.mjpegLocalPort}`;
     checks.replaceChildren(...Object.entries(snapshot.checks).map(([key, value]) => {
         const row = document.createElement('article'); row.className = `registration-check ${value.state}`;
         const state = document.createElement('span'); state.className = `check-mark ${value.state}`; state.textContent = value.state === 'passed' ? '✓' : value.state === 'checking' ? '…' : '!';
@@ -127,8 +143,9 @@ async function action(name: 'refresh' | 'prepare' | 'verify' | 'finalize'): Prom
 
 document.querySelector<HTMLButtonElement>('#refresh-candidates')!.addEventListener('click', () => void candidates());
 document.querySelector<HTMLButtonElement>('#action-refresh')!.addEventListener('click', () => void action('refresh'));
-document.querySelector<HTMLButtonElement>('#action-prepare')!.addEventListener('click', () => {
-    if (!authorize.checked && !window.confirm('Continue without allowing automatic Apple Developer team device registration? Xcode may ask you to register it manually.')) return;
+prepareButton.addEventListener('click', () => {
+    if (!currentId) return;
+    if (!authorize.hidden && !authorize.checked && !window.confirm('Continue without allowing automatic Apple Developer team device registration? Xcode may ask you to register it manually.')) return;
     void action('prepare');
 });
 document.querySelector<HTMLButtonElement>('#action-verify')!.addEventListener('click', () => void action('verify'));
@@ -144,8 +161,10 @@ form.addEventListener('submit', async (event) => {
     try {
         const snapshot = await request<Snapshot>(`/api/device-registrations/${encodeURIComponent(currentId)}`, {
             method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
-                name: nameInput.value, coordinateProfile: profileInput.value,
-                tiktokAccounts: accountsInput.value.split(','), passcode: passcodeInput.value || undefined,
+                name: nameInput.value,
+                ...(profileField.hidden ? {} : { coordinateProfile: profileInput.value }),
+                ...(accountsField.hidden ? {} : { tiktokAccounts: accountsInput.value.split(',') }),
+                ...(passcodeField.hidden || !passcodeInput.value ? {} : { passcode: passcodeInput.value }),
             }),
         });
         passcodeInput.value = ''; render(snapshot);
