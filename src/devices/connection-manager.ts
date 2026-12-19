@@ -154,6 +154,12 @@ export class DeviceConnectionManager implements DeviceConnections {
                 const runtime = this.runtimes.get(device.udid) ?? this.createRuntime(device);
                 runtime.device = device;
                 runtime.status.physical = attached.has(device.udid) ? 'connected' : 'disconnected';
+                if (device.platform === 'android') {
+                    if (runtime.child) await this.stopChild(runtime);
+                    if (attached.has(device.udid)) this.update(runtime, 'ready', 'Android device is connected through ADB');
+                    else this.update(runtime, 'disconnected', 'Android emulator is not connected through ADB');
+                    return;
+                }
                 if (!runtime.child && this.now() >= runtime.retryAt) this.startChild(runtime);
                 const wdaPort = device.wdaLocalPort ?? Number(process.env.WDA_LOCAL_PORT ?? 8100);
                 const ready = attached.has(device.udid)
