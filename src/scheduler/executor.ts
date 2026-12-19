@@ -170,8 +170,10 @@ export async function executeAutomation(
         const environment: NodeJS.ProcessEnv = {
             ...process.env,
             IOS_UDID: device.udid,
-            WDA_URL: `http://127.0.0.1:${registered.wdaLocalPort ?? Number(process.env.WDA_LOCAL_PORT ?? 8100)}`,
-            ...(passcode ? { IOS_PASSCODE: passcode } : {}),
+            ...(registered.platform === 'android'
+                ? { ANDROID_UDID: device.udid, ANDROID_PLATFORM: 'Android', APPIUM_AUTOMATION_NAME: 'UiAutomator2' }
+                : { WDA_URL: `http://127.0.0.1:${registered.wdaLocalPort ?? Number(process.env.WDA_LOCAL_PORT ?? 8100)}` }),
+            ...(passcode && registered.platform !== 'android' ? { IOS_PASSCODE: passcode } : {}),
         };
         const context: TaskExecutionContext = {
             executionId: execution.id,
