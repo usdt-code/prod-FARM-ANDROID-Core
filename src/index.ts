@@ -27,3 +27,4 @@ export {
 export * from './devices/wda-remote.js';
 export * from './devices/android/adb.js';
 export * from './devices/android/discovery.js';
+export * from './devices/android/appium.js';
