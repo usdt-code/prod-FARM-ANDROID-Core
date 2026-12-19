@@ -1,0 +1,21 @@
+name: AWS OIDC connection check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  verify-aws-identity:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure AWS credentials through GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::973414418534:role/GitHubAndroidCloudDeploy
+          aws-region: eu-north-1
+
+      - name: Verify assumed role
+        run: aws sts get-caller-identity
