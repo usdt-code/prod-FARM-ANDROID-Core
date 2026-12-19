@@ -3,7 +3,7 @@
   "version": "0.1.0-review.0",
   "private": false,
   "license": "Apache-2.0",
-  "description": "Standalone iOS device farm with registration, streaming, scheduling, plugins, and TikTok automation",
+  "description": "Device farm with registration, streaming, scheduling, plugins, and automation for iOS and Android runtimes",
   "files": [
     "src",
     "static",
@@ -27,6 +27,7 @@
   "scripts": {
     "appium": "APPIUM_HOME=.appium2 node node_modules/appium/index.js --address 127.0.0.1 --base-path / --port 4725 --log-level info",
     "appium:install-driver": "APPIUM_HOME=.appium2 appium driver install xcuitest@7.26.3",
+    "appium:install-uiautomator2": "APPIUM_HOME=.appium2 appium driver install uiautomator2",
     "wda:prepare": "node --env-file-if-exists=.env --env-file-if-exists=.env.devices --import tsx src/devices/wda/prepare.ts",
     "wda:service": "node --env-file-if-exists=.env --env-file-if-exists=.env.devices --import tsx src/devices/wda-service.ts",
     "db:up": "docker compose up -d --wait postgres",
