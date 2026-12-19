@@ -25,3 +25,5 @@ export {
     type RegistrationUpdate,
 } from './devices/registration.js';
 export * from './devices/wda-remote.js';
+export * from './devices/android/adb.js';
+export * from './devices/android/discovery.js';
