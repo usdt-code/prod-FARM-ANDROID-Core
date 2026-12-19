@@ -13,7 +13,6 @@ import { loadRegisteredDevices, mutateRegisteredDevices, type RegisteredDevice }
 import { passcodeForDevice, setDevicePasscode } from './secrets.js';
 import { WdaRemoteControl } from './wda-remote.js';
 import { AndroidAdb } from './android/adb.js';
-import { AndroidRemoteControl } from './android/remote-control.js';
 import { createAndroidAppiumSession } from './android/appium.js';
 import { diagnoseWdaLaunchFailure } from './wda/diagnostics.js';
 import { isWdaConnectionLost, WDA_LOST_DURING_VERIFY } from './wda/connection-lost.js';
