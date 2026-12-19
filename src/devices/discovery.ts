@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 
 import { modelNameForProductType } from './coordinates.js';
-import { discoverAndroidDeviceIds } from './android/discovery.js';
+import { discoverAndroidDevices, discoverAndroidDeviceIds } from './android/discovery.js';
 
 const require = createRequire(import.meta.url);
 interface IosUtilities {
@@ -22,8 +22,11 @@ export interface Device {
 }
 
 export async function discoverConnectedDevices(): Promise<Device[]> {
-    const udids = await discoverConnectedDeviceUdids();
-    return Promise.all(udids.map(async (udid) => {
+    const [iosUdids, androidDevices] = await Promise.all([
+        utilities.getConnectedDevices(),
+        discoverAndroidDevices().catch(() => []),
+    ]);
+    const iosDevices = await Promise.all(iosUdids.map(async (udid) => {
         const [name, osVersion, info] = await Promise.all([
             utilities.getDeviceName(udid), utilities.getOSVersion(udid), utilities.getDeviceInfo(udid),
         ]);
@@ -35,6 +38,15 @@ export async function discoverConnectedDevices(): Promise<Device[]> {
             ...(modelName ? { modelName } : {}),
         };
     }));
+    const android: Device[] = androidDevices.filter(({ state }) => state === 'device').map((device) => ({
+        name: device.name,
+        osVersion: device.osVersion,
+        udid: device.udid,
+        ...(device.productType ? { productType: device.productType } : {}),
+        ...(device.model ? { hardwareModel: device.model } : {}),
+        modelName: device.name,
+    }));
+    return [...iosDevices, ...android];
 }
 
 export async function discoverConnectedDeviceUdids(): Promise<string[]> {
