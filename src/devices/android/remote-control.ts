@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { AndroidAdb } from './adb.js';
 import type { RemoteAction, RemoteControl, ScreenInfo } from '../wda-remote.js';
 
@@ -38,9 +39,10 @@ export class AndroidRemoteControl implements RemoteControl {
                 void (async () => {
                     try {
                         while (!stopped && !signal?.aborted) {
-                            const frame = await this.adb.screenshot(udid);
+                            const png = await this.adb.screenshot(udid);
+                            const frame = await sharp(png).jpeg({ quality: 72 }).toBuffer();
                             if (stopped || signal?.aborted) break;
-                            controller.enqueue(encoder.encode(`--${boundary}\r\nContent-Type: image/png\r\nContent-Length: ${frame.length}\r\n\r\n`));
+                            controller.enqueue(encoder.encode(`--${boundary}\r\nContent-Type: image/jpeg\r\nContent-Length: ${frame.length}\r\n\r\n`));
                             controller.enqueue(new Uint8Array(frame));
                             controller.enqueue(encoder.encode('\r\n'));
                             await new Promise((resolve) => setTimeout(resolve, 700));
