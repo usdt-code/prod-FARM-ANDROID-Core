@@ -145,7 +145,7 @@ document.querySelector<HTMLButtonElement>('#refresh-candidates')!.addEventListen
 document.querySelector<HTMLButtonElement>('#action-refresh')!.addEventListener('click', () => void action('refresh'));
 prepareButton.addEventListener('click', () => {
     if (!currentId) return;
-    if (!authorize.hidden && !authorize.checked && !window.confirm('Continue without allowing automatic Apple Developer team device registration? Xcode may ask you to register it manually.')) return;
+    if (!authorization.hidden && !authorize.checked && !window.confirm('Continue without allowing automatic Apple Developer team device registration? Xcode may ask you to register it manually.')) return;
     void action('prepare');
 });
 document.querySelector<HTMLButtonElement>('#action-verify')!.addEventListener('click', () => void action('verify'));
