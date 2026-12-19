@@ -7,6 +7,7 @@ import { discoverConnectedDevices, type Device } from '../devices/discovery.js';
 import { loadRegisteredDevices, type RegisteredDevice } from '../devices/registry.js';
 import { passcodeForDevice } from '../devices/secrets.js';
 import { WdaRemoteControl } from '../devices/wda-remote.js';
+import { AndroidAdb } from '../devices/android/adb.js';
 import type { ExecutionRow } from '../database/schema.js';
 import type { PluginRegistry } from '../registry.js';
 import type { TaskExecutionResult } from '../types.js';
@@ -29,7 +30,7 @@ async function waitForDevice(execution: ExecutionRow, registered: RegisteredDevi
         if (signal.aborted) throw new Error('Execution stopped while waiting for the device');
         const device = (await discoverConnectedDevices()).find(({ udid }) => udid === execution.deviceUdid);
         if (!device) lastProblem = 'device is offline';
-        else if (!await endpointReady(`http://127.0.0.1:${wdaPort}/status`)) lastProblem = `WDA is unavailable on port ${wdaPort}`;
+        else if (registered.platform !== 'android' && !await endpointReady(`http://127.0.0.1:${wdaPort}/status`)) lastProblem = `WDA is unavailable on port ${wdaPort}`;
         else if (!await endpointReady(`http://${appiumHost}:${appiumPort}/status`)) lastProblem = `Appium is unavailable on port ${appiumPort}`;
         else return device;
         await new Promise((resolve) => setTimeout(resolve, 5_000));
@@ -39,6 +40,22 @@ async function waitForDevice(execution: ExecutionRow, registered: RegisteredDevi
 
 function deviceAutomation(registered: RegisteredDevice, passcode: string | undefined): DeviceAutomation {
     const udid = registered.udid;
+    if (registered.platform === 'android') {
+        const adb = new AndroidAdb();
+        return {
+            activateApp: (packageName) => adb.launch(udid, packageName),
+            terminateApp: (packageName) => adb.stopApp(udid, packageName),
+            pause: (milliseconds, signal) => new Promise((resolve, reject) => {
+                if (signal?.aborted) return reject(signal.reason);
+                const onAbort = () => { clearTimeout(timer); reject(signal!.reason); };
+                const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, milliseconds);
+                signal?.addEventListener('abort', onAbort, { once: true });
+            }),
+            screenshot: () => adb.screenshot(udid),
+            tap: (x, y) => adb.tap(udid, x, y),
+            swipe: (startX, startY, endX, endY, durationMs) => adb.swipe(udid, startX, startY, endX, endY, durationMs),
+        };
+    }
     const remote = new WdaRemoteControl({
         deviceUdid: udid,
         wdaUrl: `http://127.0.0.1:${registered.wdaLocalPort ?? Number(process.env.WDA_LOCAL_PORT ?? 8100)}`,
