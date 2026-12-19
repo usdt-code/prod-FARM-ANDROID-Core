@@ -1,0 +1,27 @@
+name: Android cloud port checks
+
+on:
+  push:
+    branches: [android-cloud-port]
+  pull_request:
+    branches: [android-cloud-port]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Android Appium driver
+        run: npm run appium:install-uiautomator2
+      - name: Typecheck and tests
+        run: npm run check
