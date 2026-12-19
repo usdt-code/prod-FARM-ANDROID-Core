@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 
 import { modelNameForProductType } from './coordinates.js';
+import { discoverAndroidDeviceIds } from './android/discovery.js';
 
 const require = createRequire(import.meta.url);
 interface IosUtilities {
@@ -37,5 +38,9 @@ export async function discoverConnectedDevices(): Promise<Device[]> {
 }
 
 export async function discoverConnectedDeviceUdids(): Promise<string[]> {
-    return utilities.getConnectedDevices();
+    const [ios, android] = await Promise.all([
+        utilities.getConnectedDevices(),
+        discoverAndroidDeviceIds().catch(() => []),
+    ]);
+    return [...new Set([...ios, ...android])];
 }
