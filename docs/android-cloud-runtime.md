@@ -45,7 +45,7 @@ Use the exact serial returned by ADB. Do not commit `devices.json`; it is runtim
 
 ## Remaining implementation work
 
-- The current registration wizard is still iOS/WDA-oriented; it does not yet create Android registrations through the dashboard.
+- Android registration now has a separate readiness path: ADB connection, Appium reachability, UiAutomator2 session creation, and screenshot capture are checked without invoking Xcode/WDA. The existing dashboard can use the normal prepare/verify/finalize actions; Android prepare runs the UiAutomator2 verification path. A physical Android device or emulator is tagged with its platform and saved as an Android registry entry.
 - The worker's generic device operations have an ADB path. Plugin subprocesses now receive `ANDROID_UDID`, `ANDROID_PLATFORM`, and `APPIUM_AUTOMATION_NAME=UiAutomator2` for Android targets. A reusable `createAndroidAppiumSession()` helper and capability tests are available; individual plugins must explicitly adopt this helper before they can run Android-specific app workflows. UiAutomator2 installation alone does not port iOS-specific task code.
 - Existing TikTok task modules still depend on WDA/XCUITest and are not Android-compatible. This branch does not claim feature parity for those modules.
-- Add Appium session/capability tests and Android registration tests before treating this as production-ready.
+- Add end-to-end tests for the dashboard registration routes and a real emulator-backed registration run before treating this as production-ready. The generic verification does not launch or interact with a social app, and it does not validate plugin-specific workflows.
