@@ -248,13 +248,16 @@ export class DeviceRegistrationService implements DeviceRegistrationManager {
             }
             session.coordinateProfile = input.coordinateProfile as CoordinateProfile;
         }
+        const isAndroid = session.device.platform === 'android' || session.device.udid.startsWith('emulator-');
         if (input.tiktokAccounts !== undefined) session.tiktokAccounts = normalizeAccounts(input.tiktokAccounts);
         if (input.passcode !== undefined) {
             if (input.passcode && !/^\d{4,}$/.test(input.passcode)) throw new Error('Device passcode must contain at least four digits');
             session.passcode = input.passcode || undefined;
             session.hasPasscode = Boolean(input.passcode);
         }
-        session.checks.accounts = check('pending', 'Verify the configured TikTok accounts');
+        if (!isAndroid && input.tiktokAccounts !== undefined) {
+            session.checks.accounts = check('pending', 'Verify the configured TikTok accounts');
+        }
         this.recalculate(session);
         await this.persist(session);
         return publicSnapshot(session);
@@ -320,7 +323,6 @@ export class DeviceRegistrationService implements DeviceRegistrationManager {
         if (session.device.platform === 'android' || session.device.udid.startsWith('emulator-')) {
             session.device.platform = 'android';
             session.checks.host = check('passed', 'Android runtime selected; Xcode/WDA are not required');
-            const adb = new AndroidAdb();
             const connected = (await this.discoverDevices()).find(({ udid }) => udid === session.device.udid);
             session.checks.connection = connected
                 ? check('passed', 'Android emulator is online through ADB')
