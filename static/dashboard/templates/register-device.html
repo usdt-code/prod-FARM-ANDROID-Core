@@ -34,15 +34,15 @@
 
             <form id="registration-details" class="registration-form">
                 <label>Device name<input id="registration-name" name="name" required maxlength="100"></label>
-                <label>Coordinate profile <span class="field-help">The detected model is recommended automatically; you may override it.</span><select id="registration-profile" name="coordinateProfile" required><option value="">Detecting model</option></select></label>
-                <label class="wide">TikTok accounts <span class="field-help">Optional. Add comma-separated signed-in handles now, or manage them later from the device page.</span><input id="registration-accounts" name="accounts" placeholder="@account_one, @account_two"></label>
-                <label class="wide">Unlock passcode <span class="field-help">Optional; stored only in the git-ignored owner-readable devices.json file, never returned by the API.</span><input id="registration-passcode" name="passcode" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{4,}"></label>
+                <label id="registration-profile-field">Coordinate profile <span class="field-help">The detected model is recommended automatically; you may override it.</span><select id="registration-profile" name="coordinateProfile" required><option value="">Detecting model</option></select></label>
+                <label class="wide" id="registration-accounts-field">TikTok accounts <span class="field-help">Optional. Add comma-separated signed-in handles now, or manage them later from the device page.</span><input id="registration-accounts" name="accounts" placeholder="@account_one, @account_two"></label>
+                <label class="wide" id="registration-passcode-field">Unlock passcode <span class="field-help">Optional; stored only in the git-ignored owner-readable devices.json file, never returned by the API.</span><input id="registration-passcode" name="passcode" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{4,}"></label>
                 <div class="wide inline-actions"><button class="button secondary" type="submit">Save details</button><span id="registration-ports" class="run-meta"></span></div>
             </form>
 
             <div id="registration-checks" class="registration-checks" aria-live="polite"></div>
 
-            <section class="registration-guidance">
+            <section class="registration-guidance" id="registration-guidance">
                 <h3>Manual steps when requested</h3>
                 <ol>
                     <li>Sign in at Xcode → Settings → Accounts and ensure the shared development team has an Apple Development certificate.</li>
@@ -52,7 +52,7 @@
                 </ol>
             </section>
 
-            <label class="authorization"><input id="authorize-registration" type="checkbox"> I am authorized to let Xcode register this UDID with the configured Apple Developer team.</label>
+            <label class="authorization" id="registration-authorization"><input id="authorize-registration" type="checkbox"> I am authorized to let Xcode register this UDID with the configured Apple Developer team.</label>
             <div class="inline-actions registration-actions">
                 <button class="button secondary" id="action-refresh" type="button">Recheck state</button>
                 <button class="button primary" id="action-prepare" type="button">Register and prepare WDA</button>
