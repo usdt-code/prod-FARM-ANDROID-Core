@@ -12,6 +12,8 @@ import { discoverConnectedDevices, type Device } from './discovery.js';
 import { loadRegisteredDevices, mutateRegisteredDevices, type RegisteredDevice } from './registry.js';
 import { passcodeForDevice, setDevicePasscode } from './secrets.js';
 import { WdaRemoteControl } from './wda-remote.js';
+import { AndroidAdb } from './android/adb.js';
+import { createAndroidAppiumSession } from './android/appium.js';
 import { diagnoseWdaLaunchFailure } from './wda/diagnostics.js';
 import { isWdaConnectionLost, WDA_LOST_DURING_VERIFY } from './wda/connection-lost.js';
 
@@ -311,6 +313,28 @@ export class DeviceRegistrationService implements DeviceRegistrationManager {
     }
 
     private async refresh(session: RegistrationSession): Promise<void> {
+        if (session.device.platform === 'android' || session.device.udid.startsWith('emulator-')) {
+            session.device.platform = 'android';
+            session.checks.host = check('passed', 'Android runtime selected; Xcode/WDA are not required');
+            const adb = new AndroidAdb();
+            const connected = (await this.discoverDevices()).find(({ udid }) => udid === session.device.udid);
+            session.checks.connection = connected
+                ? check('passed', 'Android emulator is online through ADB')
+                : check('blocked', 'Start the emulator and confirm it appears as device in adb devices');
+            const appiumReady = await this.endpointReady(`http://${process.env.APPIUM_HOST ?? '127.0.0.1'}:${Number(process.env.APPIUM_PORT ?? 4725)}/status`);
+            session.checks.appium = appiumReady
+                ? check('passed', 'Appium server is reachable')
+                : check('blocked', 'Start the Appium server and install the UiAutomator2 driver');
+            session.checks.signing = check('passed', 'Not applicable to Android');
+            session.checks.developer = check('passed', 'Not applicable to Android');
+            session.checks.wda = check('passed', 'Not applicable to Android; ADB is used');
+            session.checks.video = check('pending', 'Run Android stream verification');
+            session.checks.touch = check('pending', 'Run Android device control verification');
+            session.checks.tiktok = check('passed', 'App-specific checks are handled by the selected plugin');
+            session.checks.accounts = check('passed', 'Account checks are not part of generic Android device registration');
+            await this.persist(session);
+            return;
+        }
         session.checks.host = check('checking', 'Checking local iOS tooling');
         session.checks.connection = check('checking', 'Checking the USB device');
         const driverProject = path.resolve(this.workspaceRoot, process.env.XCUITEST_DRIVER_PATH
@@ -478,22 +502,29 @@ export class DeviceRegistrationService implements DeviceRegistrationManager {
     private async finalize(session: RegistrationSession): Promise<RegistrationSnapshot> {
         this.recalculate(session);
         if (!session.canFinalize) throw new Error('Every live readiness check must pass before registration can finish');
+        const isAndroid = session.device.platform === 'android' || session.device.udid.startsWith('emulator-');
         const added = await mutateRegisteredDevices((devices) => {
             if (devices.some(({ udid }) => udid === session.device.udid)) return false;
             devices.push({
+                ...(isAndroid ? { platform: 'android' as const } : {}),
                 name: session.name,
                 udid: session.device.udid,
-                coordinateProfile: session.coordinateProfile,
-                wdaLocalPort: session.wdaLocalPort,
-                mjpegLocalPort: session.mjpegLocalPort,
-                ...(session.passcode ? { passcode: session.passcode } : {}),
-                // coordinateProfile is a top-level field; don't duplicate it into pluginData.
-                pluginData: { 'com.git-agni.tiktok': { accounts: session.tiktokAccounts } },
+                ...(!isAndroid && session.coordinateProfile ? { coordinateProfile: session.coordinateProfile } : {}),
+                ...(!isAndroid ? { wdaLocalPort: session.wdaLocalPort, mjpegLocalPort: session.mjpegLocalPort } : {}),
+                ...(!isAndroid && session.passcode ? { passcode: session.passcode } : {}),
+                pluginData: isAndroid ? {} : { 'com.git-agni.tiktok': { accounts: session.tiktokAccounts } },
             });
             return true;
         });
-        if (!added && session.passcode) {
+        if (!isAndroid && !added && session.passcode) {
             await setDevicePasscode(session.device.udid, session.passcode);
+        }
+        if (isAndroid) {
+            session.checks.wda = check('passed', 'Not applicable to Android; device is registered through ADB');
+            session.finalized = true;
+            this.recalculate(session);
+            await this.persist(session);
+            return publicSnapshot(session);
         }
         session.checks.wda = check('checking', 'Handing WDA ownership to the persistent fleet service');
         await this.stopSupervisor(session);
@@ -630,8 +661,9 @@ export class DeviceRegistrationService implements DeviceRegistrationManager {
     }
 
     private recalculate(session: RegistrationSession): void {
+        const isAndroid = session.device.platform === 'android' || session.device.udid.startsWith('emulator-');
         session.canFinalize = checkNames.every((name) => session.checks[name].state === 'passed')
-            && Boolean(session.name && session.coordinateProfile);
+            && Boolean(session.name && (isAndroid || session.coordinateProfile));
     }
 
     private log(session: RegistrationSession, value: string): void {
