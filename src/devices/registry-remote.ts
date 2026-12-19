@@ -1,28 +1,30 @@
+import { AndroidRemoteControl } from './android/remote-control.js';
 import { coordinatesForProfile } from './coordinates.js';
 import { loadRegisteredDevices } from './registry.js';
 import { WdaRemoteControl, type RemoteAction, type RemoteControl, type ScreenInfo } from './wda-remote.js';
 import { passcodeForDevice } from './secrets.js';
 
 export class RegistryWdaRemoteControl implements RemoteControl {
-    private readonly controls = new Map<string, WdaRemoteControl>();
+    private readonly controls = new Map<string, RemoteControl>();
 
-    /** Forget the cached client so the next call rebuilds it from devices.json (passcode, ports, profile). */
     forget(udid: string): void {
         this.controls.delete(udid);
     }
 
-    async control(udid: string): Promise<WdaRemoteControl> {
+    async control(udid: string): Promise<RemoteControl> {
         const cached = this.controls.get(udid);
         if (cached) return cached;
         const device = (await loadRegisteredDevices()).find((candidate) => candidate.udid === udid);
         if (!device) return new WdaRemoteControl();
-        const control = new WdaRemoteControl({
-            deviceUdid: udid,
-            passcode: device.passcode ?? await passcodeForDevice(udid),
-            passcodeKeypadLayout: coordinatesForProfile(device.coordinateProfile).passcodeKeypad,
-            wdaUrl: `http://127.0.0.1:${device.wdaLocalPort ?? Number(process.env.WDA_LOCAL_PORT ?? 8100)}`,
-            mjpegUrl: `http://127.0.0.1:${device.mjpegLocalPort ?? Number(process.env.MJPEG_LOCAL_PORT ?? 9100)}`,
-        });
+        const control: RemoteControl = device.platform === 'android'
+            ? new AndroidRemoteControl(udid)
+            : new WdaRemoteControl({
+                deviceUdid: udid,
+                passcode: device.passcode ?? await passcodeForDevice(udid),
+                passcodeKeypadLayout: coordinatesForProfile(device.coordinateProfile).passcodeKeypad,
+                wdaUrl: `http://127.0.0.1:${device.wdaLocalPort ?? Number(process.env.WDA_LOCAL_PORT ?? 8100)}`,
+                mjpegUrl: `http://127.0.0.1:${device.mjpegLocalPort ?? Number(process.env.MJPEG_LOCAL_PORT ?? 9100)}`,
+            });
         this.controls.set(udid, control);
         return control;
     }
