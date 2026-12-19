@@ -5,6 +5,8 @@ import { coordinatesForProfile, validateCoordinateOverrides, type DeviceCoordina
 import type { JsonObject } from '../types.js';
 
 export interface RegisteredDevice {
+    /** Runtime target; omitted entries retain the legacy iOS behavior. */
+    platform?: 'ios' | 'android';
     name: string;
     udid: string;
     coordinateProfile?: DeviceProfileName;
