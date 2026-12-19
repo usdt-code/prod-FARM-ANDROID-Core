@@ -46,6 +46,6 @@ Use the exact serial returned by ADB. Do not commit `devices.json`; it is runtim
 ## Remaining implementation work
 
 - The current registration wizard is still iOS/WDA-oriented; it does not yet create Android registrations through the dashboard.
-- The worker's generic device operations have an ADB path, but plugin subprocesses do not yet have a complete Android Appium session contract. UiAutomator2 installation alone does not port iOS-specific task code.
+- The worker's generic device operations have an ADB path. Plugin subprocesses now receive `ANDROID_UDID`, `ANDROID_PLATFORM`, and `APPIUM_AUTOMATION_NAME=UiAutomator2` for Android targets. A reusable `createAndroidAppiumSession()` helper and capability tests are available; individual plugins must explicitly adopt this helper before they can run Android-specific app workflows. UiAutomator2 installation alone does not port iOS-specific task code.
 - Existing TikTok task modules still depend on WDA/XCUITest and are not Android-compatible. This branch does not claim feature parity for those modules.
 - Add Appium session/capability tests and Android registration tests before treating this as production-ready.
