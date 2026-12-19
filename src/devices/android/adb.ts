@@ -88,8 +88,8 @@ export class AndroidAdb {
             this.shell(serial, ['wm', 'size']),
             this.shell(serial, ['wm', 'density']),
         ]);
-        const size = /(?:Physical|Override) size:\\s*(\\d+)x(\\d+)/.exec(sizeOutput);
-        const density = /(?:Physical|Override) density:\\s*(\\d+)/.exec(densityOutput);
+        const size = /(?:Physical|Override) size:\s*(\d+)x(\d+)/.exec(sizeOutput);
+        const density = /(?:Physical|Override) density:\s*(\d+)/.exec(densityOutput);
         if (!size || !density) throw new AdbError('Could not read Android screen size/density', serial);
         return { width: Number(size[1]), height: Number(size[2]), density: Number(density[1]) };
     }
@@ -154,13 +154,13 @@ export class AndroidAdb {
 }
 
 export function parseAdbDevices(output: string): AdbDevice[] {
-    return output.split(/\\r?\\n/).slice(1).flatMap((line) => {
+    return output.split(/\r?\n/).slice(1).flatMap((line) => {
         const trimmed = line.trim();
         if (!trimmed || trimmed.startsWith('*')) return [];
-        const match = /^(\\S+)\\s+(device|offline|unauthorized)(?:\\s+(.*))?$/.exec(trimmed);
+        const match = /^(\S+)\s+(device|offline|unauthorized)(?:\s+(.*))?$/.exec(trimmed);
         if (!match) return [];
         const details: Record<string, string> = {};
-        for (const item of (match[3] ?? '').split(/\\s+/).filter(Boolean)) {
+        for (const item of (match[3] ?? '').split(/\s+/).filter(Boolean)) {
             const separator = item.indexOf(':');
             if (separator > 0) details[item.slice(0, separator)] = item.slice(separator + 1);
         }
