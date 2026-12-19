@@ -13,6 +13,7 @@ interface IosUtilities {
 const { utilities } = require('appium-ios-device') as { utilities: IosUtilities };
 
 export interface Device {
+    platform?: 'ios' | 'android';
     name: string;
     osVersion: string;
     udid: string;
@@ -39,6 +40,7 @@ export async function discoverConnectedDevices(): Promise<Device[]> {
         };
     }));
     const android: Device[] = androidDevices.filter(({ state }) => state === 'device').map((device) => ({
+        platform: 'android' as const,
         name: device.name,
         osVersion: device.osVersion,
         udid: device.udid,
